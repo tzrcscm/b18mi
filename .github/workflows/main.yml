@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   schedule:
     # UTC 时间，对应北京时间：01:30、04:30、07:30、10:30、13:30、16:30、19:30、22:30
-    - cron: '30 17,20,23,2,5,8,11,14 * * *'
+    - cron: '45 17,20,23,2,5,8,11,14 * * *'
 jobs:
   run:
     runs-on: ubuntu-latest
