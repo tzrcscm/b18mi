@@ -2,9 +2,8 @@ name: 刷步数
 on:
   workflow_dispatch:
   schedule:
-    # UTC时间，对应北京时间 04:00、06:00、08:00、21:00
-    - cron: '0 20,22,0,13 * * *'
-
+    # UTC 时间，对应北京时间：01:30、04:30、07:30、10:30、13:30、16:30、19:30、22:30
+    - cron: '30 17,20,23,2,5,8,11,14 * * *'
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -14,6 +13,16 @@ jobs:
       PAT: ${{ secrets.PAT }}
       AES_KEY: ${{ secrets.AES_KEY }}
     steps:
+      - name: 北京时间时段校验，避开 00:00～01:00
+        run: |
+          H=$(date +%H)
+          M=$(date +%M)
+          if [ "$H" -eq 0 ]; then
+            echo "❌ 当前北京时间 00:00~01:00，禁止执行，直接退出"
+            exit 0
+          fi
+          echo "✅ 时段校验通过"
+
       - name: 拉取代码
         uses: actions/checkout@v3
         with:
