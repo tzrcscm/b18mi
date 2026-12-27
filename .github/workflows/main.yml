@@ -13,47 +13,61 @@ jobs:
       PAT: ${{ secrets.PAT }}
       AES_KEY: ${{ secrets.AES_KEY }}
     steps:
-      - name: 北京时间时段校验，避开 00:00～01:00
+      - name: 北京时间时段校验，避开 23:00～01:25
+        id: time_check
         run: |
           H=$(date +%H)
           M=$(date +%M)
-          if [ "$H" -eq 0 ]; then
-            echo "❌ 当前北京时间 00:00~01:00，禁止执行，直接退出"
-            exit 0
+          skip=0
+          # 23点整段 或者 0点整段 或者 1点且分钟 ≤25
+          if [ "$H" -eq 23 ]; then
+            skip=1
+          elif [ "$H" -eq 0 ]; then
+            skip=1
+          elif [ "$H" -eq 1 ] && [ "$M" -le 25 ]; then
+            skip=1
           fi
-          echo "✅ 时段校验通过"
+
+          if [ "$skip" -eq 1 ]; then
+            echo "allow_run=false" >> $GITHUB_OUTPUT
+            echo "❌ 当前北京时间在 23:00 ~ 01:25，禁止执行"
+          else
+            echo "allow_run=true" >> $GITHUB_OUTPUT
+            echo "✅ 时段校验通过"
+          fi
 
       - name: 拉取代码
+        if: steps.time_check.outputs.allow_run == 'true'
         uses: actions/checkout@v3
         with:
           token: ${{ secrets.PAT }}
 
       - name: 判断今日是否已经执行成功
         id: check_flag
+        if: steps.time_check.outputs.allow_run == 'true'
         run: |
           TODAY=$(date +%Y-%m-%d)
           FLAG=$(cat run_flag 2>/dev/null || echo "")
           if [ "$FLAG" = "$TODAY" ]; then
             echo "already_run=true" >> $GITHUB_OUTPUT
             echo "✅ 今日已经成功执行过，本次跳过"
-            exit 0
           else
             echo "already_run=false" >> $GITHUB_OUTPUT
             echo "✅ 今日还未执行，继续运行脚本"
           fi
 
       - name: 安装Python依赖
-        if: steps.check_flag.outputs.already_run == 'false'
+        if: steps.time_check.outputs.allow_run == 'true' && steps.check_flag.outputs.already_run == 'false'
         run: |
           python3 -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: 运行脚本
-        if: steps.check_flag.outputs.already_run == 'false'
+        if: steps.time_check.outputs.allow_run == 'true' && steps.check_flag.outputs.already_run == 'false'
         run: python3 main.py
 
       - name: 写入当日成功标记
-        if: steps.check_flag.outputs.already_run == 'false'
+        if: steps.time_check.outputs.allow_run == 'true' && steps.check_flag.outputs.already_run == 'false'
         run: |
           TODAY=$(date +%Y-%m-%d)
           echo $TODAY > run_flag
